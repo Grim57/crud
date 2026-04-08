@@ -1,8 +1,11 @@
 <?php
 
-require_once __DIR__ . '/vendor/autoload.php';
-
+require_once("./vendor/autoload.php");
 use Crud\Controllers\RecordController;
 
 $controller = new RecordController();
-$controller->index();
+$method = $_SERVER['REQUEST_METHOD'];
+if ($method == 'POST')
+    echo $controller->post();
+else
+    echo $controller->get();

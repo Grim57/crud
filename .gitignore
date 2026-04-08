@@ -1,3 +1,4 @@
-vendor/
-*.log
-.DS_Store
+vendor
+.php-cs-fixer.dist.php
+.php-cs-fixer.cache
+composer.lock
