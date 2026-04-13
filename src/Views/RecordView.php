@@ -1,81 +1,162 @@
 <?php
-
 namespace Crud\Views;
 
 class RecordView
 {
-    public static function getTemplate($data): string
+    public static function getTemplate($data, array $pagination): string
     {
         $html = <<<HTML
         <!DOCTYPE html>
-        <html lang="en">
+        <html lang="ru">
         <head>
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
-            <title>CRUD project</title>
+            <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+            <title>CRUD: Products</title>
         </head>
         <body>
-        HTML;
-
-        $html .= <<<TABLE
-        <div class="container">
-            <h3 class="mt-5">Данные о космических объектах</h3>
-            <table class="table">
-                <thead>
+        <div class="container mt-4">
+            <h3 class="mb-4">Товары</h3>
+            <p class="text-muted mb-2">Страница {$pagination['current']} из {$pagination['total']} (всего: {$pagination['count']})</p>
+            <table class="table table-striped table-hover align-middle">
+                <thead class="table-light">
                     <tr>
                         <th scope="col">#</th>
-                        <th scope="col">Удалена</th>
-                        <th scope="col">Наименование</th>
-                        <th scope="col">Операции</th>
+                        <th scope="col">Название</th>
+                        <th scope="col">Описание</th>
+                        <th scope="col">Изображение</th>
+                        <th scope="col">Цена</th>
+                        <th scope="col">Создан</th>
+                        <th scope="col">Обновлён</th>
+                        <th scope="col">Действия</th>
                     </tr>
                 </thead>
-            <tbody>
-        TABLE;
-        foreach ($data as $row) {
-            $char_deleted = ($row['is_deleted']) ? '❌' : ' ';
-            $html .= "<tr><td>{$row['id']}</td><td>$char_deleted</td><td>{$row['name']}</td>";
-            $html .= '<td><a href="?action=edit&id=' . $row["id"] . '" class="btn btn-sm btn-secondary">Редактировать</a> ';
-            $html .= '<a href="?action=delete&id=' . $row["id"] . '" class="btn btn-sm btn-secondary">Удалить\восстановить</a>';
-            $html .= "</td></tr>";
-        }
-        $html .= "</tbody></table>";
-        $html .= '<a href="?action=insert" class="btn btn-primary mt-3 btn-secondary">Добавить запись</a>';        
-        $html .= "</div></body></html>";
+                <tbody>
+        HTML;
 
+        if (empty($data)) {
+            $html .= "<tr><td colspan='8' class='text-center'>Нет данных</td></tr>";
+        } else {
+            foreach ($data as $row) {
+                $id          = htmlspecialchars($row['id_product'] ?? '');
+                $name        = htmlspecialchars($row['name'] ?? '');
+                $desc        = htmlspecialchars(mb_substr($row['description'] ?? '', 0, 45));
+                $image       = htmlspecialchars($row['image'] ?? '');
+                $price       = number_format((float)($row['price'] ?? 0), 2, '.', ' ');
+                $created     = htmlspecialchars($row['created'] ?? '—');
+                $updated     = htmlspecialchars($row['updated'] ?? '—');
+                
+                $html .= "<tr>
+                    <td>{$id}</td>
+                    <td><strong>{$name}</strong></td>
+                    <td>" . ($desc ? "{$desc}..." : "—") . "</td>
+                    <td>" . ($image ? "🖼️ {$image}" : "—") . "</td>
+                    <td>{$price} ₽</td>
+                    <td style='font-size: 0.85em;'>{$created}</td>
+                    <td style='font-size: 0.85em;'>{$updated}</td>
+                    <td>
+                        <a href='?action=edit&id={$id}' class='btn btn-sm btn-outline-secondary'>✏️ Ред.</a>
+                        <a href='?action=delete&id={$id}' class='btn btn-sm btn-outline-danger' onclick='return confirm(\"Удалить товар?\")'>🗑️ Удал.</a>
+                    </td>
+                </tr>";
+            }
+        }
+
+        $html .= <<<TABLE
+                </tbody>
+            </table>
+            <a href="?action=insert" class="btn btn-primary mb-4">+ Добавить товар</a>
+        TABLE;
+
+        $html .= self::renderPagination($pagination['current'], $pagination['total']);
+        $html .= "</div></body></html>";
+        return $html;
+    }
+
+    private static function renderPagination(int $current, int $total): string
+    {
+        if ($total <= 1) return '';
+
+        $html = '<nav><ul class="pagination justify-content-center">';
+        $html .= $current > 1 
+            ? '<li class="page-item"><a class="page-link" href="?page=1">&laquo;</a></li>'
+            : '<li class="page-item disabled"><span class="page-link">&laquo;</span></li>';
+        $html .= $current > 1 
+            ? '<li class="page-item"><a class="page-link" href="?page=' . ($current - 1) . '">←</a></li>'
+            : '<li class="page-item disabled"><span class="page-link">←</span></li>';
+
+        $start = max(1, $current - 2);
+        $end = min($total, $current + 2);
+        for ($i = $start; $i <= $end; $i++) {
+            $active = $i === $current ? 'active' : '';
+            $html .= "<li class='page-item $active'><a class='page-link' href='?page=$i'>$i</a></li>";
+        }
+
+        $html .= $current < $total 
+            ? '<li class="page-item"><a class="page-link" href="?page=' . ($current + 1) . '">→</a></li>'
+            : '<li class="page-item disabled"><span class="page-link">→</span></li>';
+        $html .= $current < $total 
+            ? '<li class="page-item"><a class="page-link" href="?page=' . $total . '">&raquo;</a></li>'
+            : '<li class="page-item disabled"><span class="page-link">&raquo;</span></li>';
+
+        $html .= '</ul></nav>';
         return $html;
     }
 
     public static function getForm(?array $rec): string
     {
-        $nameAction = isset($rec) ? "Изменение" : "Добавление";
-        $valueName= isset($rec) ? $rec['name'] : '';
-        $id= isset($rec) ? $rec['id'] : '';
-        $html = <<<FORM
+        $isEdit = $rec !== null;
+        $title  = $isEdit ? "Редактирование" : "Добавление";
+        $id     = $rec['id_product'] ?? '';
+        $name   = htmlspecialchars($rec['name'] ?? '');
+        $desc   = htmlspecialchars($rec['description'] ?? '');
+        $image  = htmlspecialchars($rec['image'] ?? '');
+        $price  = $rec['price'] ?? '';
+
+        return <<<FORM
         <!DOCTYPE html>
-        <html lang="en">
+        <html lang="ru">
         <head>
             <meta charset="UTF-8">
             <meta name="viewport" content="width=device-width, initial-scale=1.0">
-            <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.8/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-sRIl4kxILFvY47J16cr9ZwB07vP4J8+LH7qKQnuqkuIAvNWLzeN8tE5YBujZqJLB" crossorigin="anonymous">
-            <title>CRUD project</title>
+            <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+            <title>CRUD: $title</title>
         </head>
         <body>
-        <div class="container">
-            <h3 class="mt-5">{$nameAction} данных</h3>        
+        <div class="container mt-5">
+            <h3 class="mb-4">$title товара</h3>        
             <form method="POST">
+                <input type="hidden" name="id" value="$id">
+                
                 <div class="mb-3">
-                    <input type="hidden" name="id" value="{$id}">
-                    <label for="name" class="form-label">Наименование</label>
-                    <input type="text" class="form-control" id="name" 
-                    name="name" placeholder="Введите наименование" value="{$valueName}">
+                    <label for="name" class="form-label">Название *</label>
+                    <input type="text" class="form-control" id="name" name="name" 
+                           value="$name" required maxlength="120" placeholder="Введите название">
                 </div>
-                <button type="submit" class="btn btn-primary">Сохранить</button>
+                
+                <div class="mb-3">
+                    <label for="description" class="form-label">Описание</label>
+                    <textarea class="form-control" id="description" name="description" rows="4" placeholder="Краткое описание товара">$desc</textarea>
+                </div>
+                
+                <div class="mb-3">
+                    <label for="image" class="form-label">Изображение (имя файла)</label>
+                    <input type="text" class="form-control" id="image" name="image" 
+                           value="$image" maxlength="120" placeholder="например: product.jpg">
+                </div>
+                
+                <div class="mb-4">
+                    <label for="price" class="form-label">Цена *</label>
+                    <input type="number" step="0.01" min="0" class="form-control" id="price" name="price" 
+                           value="$price" required placeholder="0.00">
+                </div>
+                
+                <button type="submit" class="btn btn-success">💾 Сохранить</button>
+                <a href="?" class="btn btn-secondary">✖ Отмена</a>
             </form>
         </div>
         </body>
         </html>
         FORM;
-        return $html;
     }
 }

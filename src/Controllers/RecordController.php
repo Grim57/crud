@@ -1,5 +1,4 @@
 <?php
-
 namespace Crud\Controllers;
 
 use Crud\Models\Record;
@@ -10,38 +9,41 @@ class RecordController
     public function get()
     {
         $model = new Record();
+        
         if (isset($_GET['action'])) {
-            if ($_GET['action'] =='delete') {
+            if ($_GET['action'] === 'delete' && isset($_GET['id'])) {
                 $model->delete($_GET['id']);
+                header('Location: ?');
+                exit;
             }
-            if (($_GET['action'] =='edit') || ($_GET['action'] =='insert')) {
-                $rec = null;
-                if ($_GET['action'] =='edit')
-                    $rec = $model->loadRecord($_GET['id']);
-                $html = RecordView::getForm($rec);
-                return $html;
+            if ($_GET['action'] === 'edit' || $_GET['action'] === 'insert') {
+                $rec = ($_GET['action'] === 'edit') ? $model->loadRecord($_GET['id']) : null;
+                return RecordView::getForm($rec);
             }
         }
         
-        return $this->getAll();
+        $page = isset($_GET['page']) && is_numeric($_GET['page']) ? (int) $_GET['page'] : 1;
+        return $this->getAll($page);
     }
 
-    public function getAll()
+    public function getAll(int $page = 1)
     {
         $model = new Record();
-        $data = $model->loadData();
-        $html = RecordView::getTemplate($data);
-        return $html;
+        $data = $model->loadData($page);
+        $pagination = [
+            'current' => $page,
+            'total' => $model->getTotalPages(),
+            'count' => $model->getTotalCount()
+        ];
+        return RecordView::getTemplate($data, $pagination);
     }
 
     public function post()
     {
         $model = new Record();
-        if (isset($_POST['id']) && !empty($_POST['id'])) {    
-            $model->saveRecord($_POST['id']);
-        } else {
-            $model->saveRecord();
-        }
-        return $this->getAll();
+        $id = $_POST['id'] ?? null;
+        $model->saveRecord($id);
+        header('Location: ?');
+        exit;
     }
 }
